@@ -1,0 +1,38 @@
+# Custom Semgrep rule: user input reaching a mysqli query (CWE-89).
+#
+# Design note: mysqli_real_escape_string is DELIBERATELY NOT a sanitizer here.
+# DVWA `medium` interpolates the value in a numeric context
+# (WHERE user_id = $id) where escaping quotes does nothing, so a rule that
+# trusted it would miss the very bug we remediate. Only a prepared statement
+# (which removes the mysqli_query sink entirely) or an integer cast clears it.
+rules:
+  - id: php-user-input-in-mysqli-query
+    languages: [php]
+    severity: ERROR
+    mode: taint
+    message: >
+      User-controlled input flows into a dynamically built SQL query executed
+      by mysqli (CWE-89 SQL Injection). Use a prepared statement with bound
+      parameters; validate numeric ids with an integer cast. Escaping alone is
+      not sufficient in a numeric/unquoted context.
+    metadata:
+      cwe: "CWE-89: Improper Neutralization of Special Elements used in an SQL Command ('SQL Injection')"
+      owasp: "A03:2021 - Injection"
+      module: sqli
+      confidence: HIGH
+      references:
+        - https://owasp.org/www-community/attacks/SQL_Injection
+    pattern-sources:
+      - pattern: $_GET
+      - pattern: $_POST
+      - pattern: $_REQUEST
+      - pattern: $_COOKIE
+    pattern-sinks:
+      - pattern: mysqli_query(...)
+      - pattern: $CONN->query(...)
+      - pattern: mysqli_multi_query(...)
+    pattern-sanitizers:
+      # Integer coercion makes the value safe for a numeric context.
+      - pattern: intval(...)
+      - pattern: (int) $X
+      - pattern: (integer) $X

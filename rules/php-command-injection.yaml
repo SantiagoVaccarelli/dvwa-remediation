@@ -1,0 +1,37 @@
+# Custom Semgrep rule: user input reaching a shell command (CWE-78).
+#
+# Design note: str_replace and similar blacklists are deliberately NOT
+# sanitizers. DVWA `exec/medium` strips only "&&" and ";", so "|" or "`"
+# still inject. Only escapeshellarg/escapeshellcmd (or not using a shell)
+# clears the finding.
+rules:
+  - id: php-user-input-in-shell-command
+    languages: [php]
+    severity: ERROR
+    mode: taint
+    message: >
+      User-controlled input flows into a shell command (CWE-78 OS Command
+      Injection). Validate the value with a whitelist (e.g. filter_var with
+      FILTER_VALIDATE_IP) and pass it with escapeshellarg. A blacklist of
+      characters is not a defense.
+    metadata:
+      cwe: "CWE-78: Improper Neutralization of Special Elements used in an OS Command ('OS Command Injection')"
+      owasp: "A03:2021 - Injection"
+      confidence: HIGH
+      references:
+        - https://owasp.org/www-community/attacks/Command_Injection
+    pattern-sources:
+      - pattern: $_GET
+      - pattern: $_POST
+      - pattern: $_REQUEST
+      - pattern: $_COOKIE
+    pattern-sinks:
+      - pattern: shell_exec(...)
+      - pattern: exec(...)
+      - pattern: system(...)
+      - pattern: passthru(...)
+      - pattern: popen(...)
+      - pattern: proc_open(...)
+    pattern-sanitizers:
+      - pattern: escapeshellarg(...)
+      - pattern: escapeshellcmd(...)
